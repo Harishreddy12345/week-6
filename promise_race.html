@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>promise_race - API example</title>
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+</head>
+<body>
+  <h1>Promise.race — first API response wins</h1>
+  <div id="status">Idle</div>
+  <pre id="out"></pre>
+
+<script>
+  const ajaxSettingsBase = {
+    async: true,
+    crossDomain: true,
+    method: 'GET',
+    headers: {
+      'x-rapidapi-key': 'b87b3f942amshbecd1a28274e750p1335e9jsn87d5f4bb90b0',
+      'x-rapidapi-host': 'open-weather13.p.rapidapi.com'
+    },
+    timeout: 10000
+  };
+
+  function apiPromise(lat, lon){
+    const url = `https://open-weather13.p.rapidapi.com/city/fivedaysforecast?latitude=${lat}&longitude=${lon}&lang=EN`;
+    return new Promise((resolve, reject) => {
+      $.ajax({...ajaxSettingsBase, url})
+        .done(resp => resolve({lat,lon,resp}))
+        .fail((jqXHR, status, err) => reject({lat,lon,status,err,statusCode: jqXHR.status, responseText: jqXHR.responseText}));
+    });
+  }
+
+  document.getElementById('status').textContent = 'Starting Promise.race...';
+
+  const p1 = apiPromise(40.730610, -73.935242);
+  const p2 = apiPromise(51.5074, -0.1278);
+  const p3 = apiPromise(35.6895, 139.6917); // Tokyo
+
+  Promise.race([p1,p2,p3])
+    .then(winner => {
+      console.log('race winner', winner);
+      document.getElementById('status').textContent = 'Winner arrived — see console';
+      document.getElementById('out').textContent = JSON.stringify({winner: {lat: winner.lat, lon: winner.lon, keys: Object.keys(winner.resp||{})}}, null, 2);
+    })
+    .catch(err => {
+      console.error('race error', err);
+      document.getElementById('status').textContent = 'Race rejected — see console';
+      document.getElementById('out').textContent = JSON.stringify(err, null, 2);
+    });
+</script>
+</body>
+</html>

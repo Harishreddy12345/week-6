@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>allSettled - API example</title>
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+</head>
+<body>
+  <h1>Promise.allSettled with API calls</h1>
+  <div id="status">Idle</div>
+  <pre id="out"></pre>
+
+<script>
+  const ajaxSettingsBase = {
+    async: true,
+    crossDomain: true,
+    method: 'GET',
+    headers: {
+      'x-rapidapi-key': 'b87b3f942amshbecd1a28274e750p1335e9jsn87d5f4bb90b0',
+      'x-rapidapi-host': 'open-weather13.p.rapidapi.com'
+    },
+    timeout: 10000
+  };
+
+  function apiPromise(lat, lon){
+    const url = `https://open-weather13.p.rapidapi.com/city/fivedaysforecast?latitude=${lat}&longitude=${lon}&lang=EN`;
+    return new Promise((resolve, reject) => {
+      $.ajax({...ajaxSettingsBase, url})
+        .done(resp => resolve({lat,lon,resp}))
+        .fail((jqXHR, status, err) => {
+          // include http code and responseText if present
+          reject({lat,lon,status,err, statusCode: jqXHR.status, responseText: jqXHR.responseText});
+        });
+    });
+  }
+
+  document.getElementById('status').textContent = 'Starting Promise.allSettled...';
+
+  const promises = [
+    apiPromise(40.730610, -73.935242), // New York
+    apiPromise(0, 0),                  // intentionally odd coords
+    apiPromise(51.5074, -0.1278)       // London
+  ];
+
+  Promise.allSettled(promises).then(results => {
+    console.log('allSettled results', results);
+    document.getElementById('status').textContent = 'All settled — see console';
+    document.getElementById('out').textContent = JSON.stringify(results, null, 2);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>5-Day Forecast (RapidAPI)</title>
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,Arial;padding:18px;max-width:900px;margin:auto}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:8px;border:1px solid #ddd;text-align:left}
+    pre{background:#f6f6f6;padding:10px;border-radius:6px;white-space:pre-wrap}
+    .muted{color:#666;font-size:.9rem}
+    button{padding:8px 12px;border-radius:6px;cursor:pointer}
+  </style>
+</head>
+<body>
+  <h1>5-Day Forecast — RapidAPI (open-weather13)</h1>
+  <p class="muted">Latitude / Longitude: <strong>40.730610, -73.935242</strong></p>
+
+  <div>
+    <button id="btnFetch">Fetch 5-day forecast</button>
+    <button id="btnClear">Clear</button>
+  </div>
+
+  <div id="status" style="margin-top:10px" class="muted">No request yet.</div>
+  <div id="results" style="margin-top:14px"></div>
+
+<script>
+  const settings = {
+    async: true,
+    crossDomain: true,
+    url: 'https://open-weather13.p.rapidapi.com/city/fivedaysforecast?latitude=40.730610&longitude=-73.935242&lang=EN',
+    method: 'GET',
+    headers: {
+      'x-rapidapi-key': 'b87b3f942amshbecd1a28274e750p1335e9jsn87d5f4bb90b0REPLACE_WITH_YOUR_KEY',
+      'x-rapidapi-host': 'open-weather13.p.rapidapi.com'
+    },
+    timeout: 10000
+  };
+
+  function showStatus(text){ $('#status').text(text); }
+  function showJSON(obj){ $('#results').html('<h3>Raw response</h3><pre>'+ JSON.stringify(obj, null, 2) +'</pre>'); }
+
+  function findForecastArray(resp){
+    const candidates = [
+      resp && resp.list,
+      resp && resp.data,
+      resp && resp.daily,
+      resp && resp.forecast,
+      resp
+    ];
+    for(const c of candidates){
+      if(Array.isArray(c) && c.length > 0) return c;
+    }
+    for(const k of Object.keys(resp||{})){
+      if(Array.isArray(resp[k]) && resp[k].length>0) return resp[k];
+    }
+    return null;
+  }
+
+  function renderForecastTable(entries){
+    if(!entries || entries.length === 0){
+      $('#results').append('<p class="muted">No forecast array found — showing raw response below.</p>');
+      return;
+    }
+    let html = '<h3>Parsed forecast (best-effort)</h3>';
+    html += '<table><thead><tr><th>#</th><th>Date / Time</th><th>Temp</th><th>Weather</th><th>Raw</th></tr></thead><tbody>';
+    entries.forEach((e,i) => {
+      let dt = e.dt_txt || e.dt || e.datetime || e.date || '';
+      if(typeof dt === 'number' && dt > 1000000000){
+        dt = new Date(dt * 1000).toLocaleString();
+      } else if(!dt && e.timestamp){
+        dt = new Date(e.timestamp * 1000).toLocaleString();
+      }
+      let temp = '';
+      if (e.main && (e.main.temp || e.main.temp_min || e.main.temp_max)) {
+        temp = (e.main.temp !== undefined ? e.main.temp : (e.main.temp_min || e.main.temp_max));
+      } else if (e.temp) {
+        if (typeof e.temp === 'object') {
+          temp = e.temp.day ?? e.temp.temp ?? JSON.stringify(e.temp);
+        } else temp = e.temp;
+      } else if (e.temperature) temp = e.temperature;
+      let weather = '';
+      if (Array.isArray(e.weather) && e.weather[0] && e.weather[0].description) {
+        weather = e.weather[0].description;
+      } else if (e.weather) weather = (typeof e.weather === 'string' ? e.weather : JSON.stringify(e.weather));
+      const raw = JSON.stringify(e).slice(0, 120) + (JSON.stringify(e).length>120 ? '...' : '');
+      html += `<tr>
+        <td>${i+1}</td>
+        <td>${dt || '-'}</td>
+        <td>${temp || '-'}</td>
+        <td>${weather || '-'}</td>
+        <td><pre style="margin:0;white-space:nowrap;overflow:auto">${raw}</pre></td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    $('#results').html(html);
+  }
+
+  $('#btnFetch').on('click', function(){
+    showStatus('Fetching — please wait...');
+    $('#results').html('');
+    $.ajax(settings)
+      .done(function (response) {
+        console.log('AJAX response:', response);
+        showStatus('Received response — parsed below.');
+        showJSON(response);
+        const arr = findForecastArray(response);
+        renderForecastTable(arr);
+      })
+      .fail(function(jqXHR, textStatus, errorThrown){
+        console.error('AJAX error', textStatus, errorThrown, jqXHR);
+        showStatus('Request failed: ' + textStatus + ' — see console for details.');
+        $('#results').html('<pre>Error: ' + (errorThrown || textStatus) + '\n\n' + JSON.stringify(jqXHR, null, 2) + '</pre>');
+      });
+  });
+
+  $('#btnClear').on('click', function(){
+    $('#results').empty();
+    showStatus('Cleared.');
+  });
+</script>
+</body>
+</html>
